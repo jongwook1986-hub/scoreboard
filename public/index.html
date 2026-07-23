@@ -1,0 +1,595 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>코스 점수판</title>
+<style>
+  html, body { margin: 0; background: #F3F6F9; }
+  body { padding: 16px 8px; }
+  #app-root {
+    --navy: #1B3A57;
+    --navy-dark: #12293F;
+    --gold: #F2A93B;
+    --faith: #2D7DA6;
+    --hope: #D98C1F;
+    --love: #C94F68;
+    --bg: #F3F6F9;
+    --card: #FFFFFF;
+    --text: #22303C;
+    --muted: #74838E;
+    --border: #E1E8ED;
+    font-family: 'Noto Sans KR', -apple-system, BlinkMacSystemFont, 'Malgun Gothic', sans-serif;
+    color: var(--text);
+    background: var(--bg);
+    border-radius: 14px;
+    overflow: hidden;
+    max-width: 480px;
+    margin: 0 auto;
+    min-height: 100%;
+    box-sizing: border-box;
+    font-size: 15px;
+  }
+  #app-root *, #app-root *::before, #app-root *::after { box-sizing: border-box; }
+
+  .asb-header { background: linear-gradient(135deg, var(--navy) 0%, var(--navy-dark) 100%); color: #fff; padding: 18px 16px 0; }
+  .asb-header h1 { font-size: 19px; font-weight: 900; margin: 0 0 10px; letter-spacing: -0.02em; }
+
+  .syncbar {
+    display: flex; align-items: center; gap: 6px; font-size: 11px; color: #A9BDCB;
+    margin: -4px 0 10px;
+  }
+  .syncdot { width: 6px; height: 6px; border-radius: 50%; background: #3FA372; flex-shrink: 0; }
+  .syncdot.offline { background: #C94F68; }
+  .syncrefresh {
+    margin-left: auto; background: rgba(255,255,255,0.1); border: none; color: #CFE0EA;
+    font-size: 10.5px; font-weight: 700; padding: 4px 9px; border-radius: 999px; cursor: pointer;
+  }
+
+  .asb-tabs { display: flex; gap: 6px; padding-bottom: 12px; }
+  .asb-tab {
+    flex: 1; text-align: center; padding: 10px 6px; border-radius: 10px 10px 0 0;
+    font-size: 14px; font-weight: 700; color: #A9BDCB; background: transparent; cursor: pointer;
+    border: none; font-family: inherit;
+  }
+  .asb-tab.active { background: var(--bg); color: var(--navy); }
+
+  .asb-body { padding: 16px; }
+  .asb-view { display: none; }
+  .asb-view.active { display: block; }
+
+  .asb-card {
+    background: var(--card); border-radius: 14px; border: 1px solid var(--border);
+    box-shadow: 0 1px 3px rgba(20,40,60,0.06); margin-bottom: 14px; padding: 16px;
+  }
+
+  .step-label {
+    font-size: 13.5px; font-weight: 800; color: var(--navy);
+    display: flex; align-items: center; gap: 7px; margin-bottom: 10px;
+  }
+  .step-num {
+    width: 22px; height: 22px; border-radius: 50%; background: var(--navy); color: #fff;
+    font-size: 12px; display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+  }
+  .step-num.done { background: #3FA372; }
+
+  select.f-input {
+    width: 100%; border: 1.5px solid var(--border); border-radius: 10px;
+    padding: 12px 12px; font-size: 15.5px; background: #fff; color: var(--text);
+    font-family: inherit; font-weight: 700; -webkit-appearance: none; appearance: none;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='%2374838E'><path d='M7 10l5 5 5-5z'/></svg>");
+    background-repeat: no-repeat; background-position: right 12px center;
+  }
+  .asb-addcourse-link {
+    display: inline-block; margin-top: 8px; font-size: 12.5px; color: var(--faith); font-weight: 700; cursor: pointer;
+  }
+  .asb-addcourse-row { display: none; gap: 6px; margin-top: 8px; }
+  .asb-addcourse-row.show { display: flex; }
+  input.f-input {
+    flex: 1; border: 1.5px solid var(--border); border-radius: 10px; padding: 10px 12px;
+    font-size: 14.5px; font-family: inherit;
+  }
+
+  .asb-chipgrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .asb-chip {
+    border: 2px solid var(--border); background: #fff; border-radius: 10px;
+    padding: 12px 4px; font-size: 14px; font-weight: 800; cursor: pointer;
+    color: var(--muted); text-align: center; user-select: none; min-height: 46px;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .asb-chip.selected { color: #fff; }
+
+  .win-hint { font-size: 13px; color: var(--muted); padding: 6px 2px; }
+  .win-grid { display: flex; flex-direction: column; gap: 8px; }
+  .win-btn {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    border: 2px solid var(--border); border-radius: 10px; padding: 12px 14px;
+    font-size: 14.5px; font-weight: 800; cursor: pointer; background: #fff; color: var(--text);
+    min-height: 50px;
+  }
+  .win-btn .trophy { font-size: 18px; opacity: .25; }
+  .win-btn.iswinner { border-color: var(--gold); background: #FFF7E8; }
+  .win-btn.iswinner .trophy { opacity: 1; }
+  .win-badge {
+    font-size: 10.5px; font-weight: 700; padding: 3px 8px; border-radius: 999px; color: #fff; margin-right: 6px;
+  }
+
+  .asb-savebtn {
+    width: 100%; padding: 15px; border-radius: 12px; font-size: 16px; font-weight: 900;
+    background: var(--navy); color: #fff; border: none; cursor: pointer; margin-top: 4px;
+  }
+  .asb-savebtn:disabled { background: #C7D0D7; cursor: not-allowed; }
+
+  .recent-item {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 10px 0; border-bottom: 1px solid #EEF1F3;
+  }
+  .recent-item:last-child { border-bottom: none; }
+  .recent-main .title { font-size: 13.5px; font-weight: 800; }
+  .recent-main .sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .recent-undo {
+    border: none; background: #F5EDEE; color: #B23A4E; font-size: 12px; font-weight: 700;
+    padding: 8px 10px; border-radius: 8px; cursor: pointer; flex-shrink: 0;
+  }
+  .asb-empty { text-align: center; padding: 18px 10px; color: var(--muted); font-size: 13px; }
+
+  .teamcard { border-radius: 14px; padding: 14px; border: 1px solid var(--border); border-top: 5px solid var(--tc); background: #fff; margin-bottom: 10px; }
+  .teamcard .row { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+  .teamcard .icon { width: 28px; height: 28px; border-radius: 50%; background: var(--tc); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .teamcard .icon svg { width: 16px; height: 16px; fill: #fff; }
+  .teamcard .name { font-weight: 800; font-size: 14.5px; }
+  .teamcard .score { font-size: 32px; font-weight: 900; color: var(--tc); line-height: 1; margin: 4px 0 8px; }
+  .teamcard .members { display: flex; flex-wrap: wrap; gap: 4px; }
+  .teamcard .member { font-size: 11px; color: var(--muted); background: #F5F7F9; border-radius: 6px; padding: 3px 7px; border: 1px solid var(--border); }
+
+  .lb-row { display: grid; grid-template-columns: 30px 1fr auto; align-items: center; gap: 10px; padding: 10px 4px; border-bottom: 1px solid #F0F3F5; }
+  .lb-row:last-child { border-bottom: none; }
+  .lb-rank { font-size: 14px; font-weight: 800; color: var(--muted); text-align: center; }
+  .lb-name { display: flex; align-items: center; gap: 8px; font-size: 14.5px; font-weight: 700; }
+  .lb-score { font-size: 16px; font-weight: 900; }
+  .caption { font-size: 11.5px; color: var(--muted); text-align: center; margin-top: 4px; }
+
+  .toast {
+    position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%);
+    background: var(--navy-dark); color: #fff; padding: 10px 18px; border-radius: 999px;
+    font-size: 13px; font-weight: 700; box-shadow: 0 4px 14px rgba(0,0,0,.25);
+    opacity: 0; pointer-events: none; transition: opacity .25s ease; z-index: 50; white-space: nowrap;
+  }
+  .toast.show { opacity: 1; }
+
+  .overlay { position: fixed; inset: 0; background: rgba(15,25,35,.45); z-index: 60; display: flex; align-items: center; justify-content: center; padding: 20px; }
+  .modal { background: #fff; border-radius: 14px; padding: 18px; max-width: 320px; width: 100%; }
+  .modal h3 { margin: 0 0 8px; font-size: 15px; }
+  .modal p { margin: 0 0 16px; font-size: 12.5px; color: var(--muted); line-height: 1.5; }
+  .modal .btnrow { display: flex; gap: 8px; }
+  .modal button { flex: 1; padding: 11px; border-radius: 10px; font-size: 14px; font-weight: 700; border: none; cursor: pointer; }
+  .modal .cancel { background: #F0F3F5; color: var(--muted); }
+  .modal .ok { background: #B23A4E; color: #fff; }
+
+  .resetlink { text-align: center; font-size: 12px; color: var(--muted); text-decoration: underline; cursor: pointer; margin-top: 4px; }
+</style>
+</head>
+<body>
+<div id="app-root"></div>
+
+<script>
+(function () {
+  const ICONS = {
+    faith: '<svg viewBox="0 0 24 24"><path d="M11 2h2v7h7v2h-7v11h-2V11H4V9h7z"/></svg>',
+    hope: '<svg viewBox="0 0 24 24"><path d="M12 2a2 2 0 012 2 2 2 0 01-1 1.73V7h4a1 1 0 010 2h-1.06A6.98 6.98 0 0119 15h-2a5 5 0 00-4-4.9V17h2.5a1 1 0 010 2H12v.1a2 2 0 11-2 0V19H8.5a1 1 0 010-2H11v-6.9A5 5 0 007 15H5a6.98 6.98 0 013.06-6H7a1 1 0 010-2h4V5.73A2 2 0 0110 4a2 2 0 012-2z"/></svg>',
+    love: '<svg viewBox="0 0 24 24"><path d="M12 21s-7.6-4.8-10.2-9.3C.3 8.9 1.6 5.4 4.9 4.4c2-.6 4 .2 5.1 1.9C11.1 4.6 13.1 3.8 15.1 4.4c3.3 1 4.6 4.5 3.1 7.3C15.6 16.2 12 21 12 21z"/></svg>',
+  };
+  const TEAM_META = {
+    '믿음팀': { color: 'var(--faith)', hex: '#2D7DA6', icon: ICONS.faith, short: '믿음' },
+    '소망팀': { color: 'var(--hope)', hex: '#D98C1F', icon: ICONS.hope, short: '소망' },
+    '사랑팀': { color: 'var(--love)', hex: '#C94F68', icon: ICONS.love, short: '사랑' },
+  };
+  const WIN_PTS = 1, LOSE_PTS = 0;
+
+  let config = null;
+  let scores = [];
+  let selected = new Set();
+  let winnerGid = null;
+  let selectedCourse = null;
+  let activeTab = 'entry';
+  let loaded = false;
+  let lastSync = null;
+  let online = true;
+  let fallbackPollHandle = null;
+
+  const root = document.getElementById('app-root');
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+  }
+  function toast(msg) {
+    let t = document.getElementById('asb-toast');
+    if (!t) return;
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(t._h);
+    t._h = setTimeout(() => t.classList.remove('show'), 1600);
+  }
+  function groupById(id) { return config.groups.find(g => g.id === id); }
+  function groupTotal(gid) { return scores.reduce((sum, e) => sum + (Number(e.points[gid]) || 0), 0); }
+  function teamTotal(team) { return config.groups.filter(g => g.team === team).reduce((s, g) => s + groupTotal(g.id), 0); }
+
+  // ---- 백엔드(API) 연동 ----
+  async function apiGetState() {
+    const res = await fetch('/api/state');
+    if (!res.ok) throw new Error('failed to load state');
+    return res.json();
+  }
+  async function apiAddCourse(name) {
+    const res = await fetch('/api/courses', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name }),
+    });
+    if (!res.ok) throw new Error('failed to add course');
+    return res.json();
+  }
+  async function apiAddScore(courseName, points) {
+    const res = await fetch('/api/scores', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ courseName, points }),
+    });
+    if (!res.ok) throw new Error('failed to save score');
+    return res.json();
+  }
+  async function apiDeleteScore(id) {
+    const res = await fetch('/api/scores/' + encodeURIComponent(id), { method: 'DELETE' });
+    if (!res.ok) throw new Error('failed to delete score');
+    return res.json();
+  }
+  async function apiResetScores() {
+    const res = await fetch('/api/scores/reset', { method: 'POST' });
+    if (!res.ok) throw new Error('failed to reset scores');
+    return res.json();
+  }
+
+  async function loadAll() {
+    const data = await apiGetState();
+    config = data.config;
+    scores = data.scores;
+    loaded = true;
+  }
+
+  function updateSyncBarText() {
+    const dot = root.querySelector('.syncdot');
+    const bar = root.querySelector('.syncbar');
+    if (!bar) return;
+    const timeStr = lastSync ? lastSync.toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '';
+    bar.innerHTML = `<span class="syncdot ${online ? '' : 'offline'}"></span>${online ? '마지막 확인 ' + timeStr : '연결 끊김 · 재연결 중…'}<button class="syncrefresh" id="asb-refresh" type="button">새로고침</button>`;
+    const btn = document.getElementById('asb-refresh');
+    if (btn) btn.addEventListener('click', () => refreshOnce(true));
+  }
+
+  // 다른 담당자가 입력한 결과를 실시간(SSE)으로 반영합니다.
+  // 입력 화면에서 무언가 고르는 중일 때는 화면 전체를 다시 그리지 않고,
+  // 순위 화면을 보고 있을 때만 자동으로 다시 그려서 흐름을 방해하지 않습니다.
+  async function refreshOnce(manual) {
+    if (!loaded) return;
+    try {
+      const data = await apiGetState();
+      config = data.config;
+      scores = data.scores;
+      online = true;
+    } catch (e) {
+      online = false;
+    }
+    lastSync = new Date();
+    if (manual || activeTab === 'board') {
+      render();
+    } else {
+      updateSyncBarText();
+    }
+  }
+
+  function startRealtime() {
+    let es;
+    try {
+      es = new EventSource('/api/events');
+    } catch (e) {
+      es = null;
+    }
+    if (es) {
+      es.onmessage = () => refreshOnce(false);
+      es.onopen = () => { online = true; updateSyncBarText(); };
+      es.onerror = () => { online = false; updateSyncBarText(); };
+    }
+    // SSE가 막힌 네트워크 환경을 대비한 예비 폴링(짧은 주기)
+    if (fallbackPollHandle) clearInterval(fallbackPollHandle);
+    fallbackPollHandle = setInterval(() => refreshOnce(false), 5000);
+  }
+
+  function render() {
+    if (!loaded) {
+      root.innerHTML = '<div style="padding:40px;text-align:center;color:#74838E;font-size:13px;">불러오는 중…</div>';
+      return;
+    }
+    const syncText = lastSync
+      ? '마지막 확인 ' + lastSync.toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+      : '동기화 중…';
+    root.innerHTML = `
+      <div class="asb-header">
+        <h1>코스 점수판</h1>
+        <div class="syncbar">
+          <span class="syncdot ${online ? '' : 'offline'}"></span>${online ? syncText : '연결 끊김 · 재연결 중…'}
+          <button class="syncrefresh" id="asb-refresh" type="button">새로고침</button>
+        </div>
+        <div class="asb-tabs">
+          <button class="asb-tab ${activeTab === 'entry' ? 'active' : ''}" data-tab="entry">점수 입력</button>
+          <button class="asb-tab ${activeTab === 'board' ? 'active' : ''}" data-tab="board">전체 순위</button>
+        </div>
+      </div>
+      <div class="asb-body">
+        <div class="asb-view ${activeTab === 'entry' ? 'active' : ''}" id="view-entry">${renderEntryView()}</div>
+        <div class="asb-view ${activeTab === 'board' ? 'active' : ''}" id="view-board">${renderBoardView()}</div>
+      </div>
+      <div class="toast" id="asb-toast"></div>
+    `;
+    attachEvents();
+  }
+
+  function renderEntryView() {
+    if (!selectedCourse || !config.courses.some(c => c.name === selectedCourse)) {
+      selectedCourse = config.courses[0] ? config.courses[0].name : null;
+    }
+    const courseOptions = ['오전', '오후', '기타'].map(g => {
+      const items = config.courses.filter(c => c.group === g);
+      if (!items.length) return '';
+      const opts = items.map(c => `<option value="${escapeHtml(c.name)}" ${c.name === selectedCourse ? 'selected' : ''}>${escapeHtml(c.name)}</option>`).join('');
+      return `<optgroup label="${g === '기타' ? '기타' : g + ' 코스'}">${opts}</optgroup>`;
+    }).join('');
+
+    const chipGrid = config.groups.map(g => {
+      const meta = TEAM_META[g.team];
+      const sel = selected.has(g.id);
+      return `<div class="asb-chip ${sel ? 'selected' : ''}" style="${sel ? `background:${meta.hex};border-color:${meta.hex}` : ''}" data-gid="${g.id}">${escapeHtml(g.name)}</div>`;
+    }).join('');
+
+    let winStepHtml;
+    if (selected.size < 2) {
+      winStepHtml = `<div class="win-hint">참여한 조를 2개 이상 선택하면 승리한 조를 고를 수 있어요</div>`;
+    } else {
+      winStepHtml = `<div class="win-grid">${[...selected].map(gid => {
+        const g = groupById(gid);
+        const meta = TEAM_META[g.team];
+        const isW = winnerGid === gid;
+        return `
+          <div class="win-btn ${isW ? 'iswinner' : ''}" data-winner="${gid}">
+            <span><span class="win-badge" style="background:${meta.hex}">${meta.short}</span>${escapeHtml(g.name)}</span>
+            <span class="trophy">🏆</span>
+          </div>`;
+      }).join('')}</div>`;
+    }
+
+    const canSave = selected.size >= 2 && !!winnerGid;
+
+    const recent = [...scores].sort((a, b) => b.ts - a.ts).slice(0, 5);
+    const recentHtml = recent.length === 0
+      ? `<div class="asb-empty">아직 입력된 기록이 없어요</div>`
+      : recent.map(e => {
+        const winG = Object.entries(e.points).find(([, p]) => p === WIN_PTS);
+        const winner = winG ? groupById(winG[0]) : null;
+        const others = Object.keys(e.points).filter(gid => !winner || gid !== winner.id)
+          .map(gid => groupById(gid)?.name).filter(Boolean).join(', ');
+        const when = new Date(e.ts).toLocaleString('ko-KR', { month:'numeric', day:'numeric', hour:'2-digit', minute:'2-digit' });
+        return `
+          <div class="recent-item">
+            <div class="recent-main">
+              <div class="title">${escapeHtml(e.courseName)} · 🏆 ${winner ? escapeHtml(winner.name) : '-'}</div>
+              <div class="sub">${when}${others ? ' · vs ' + escapeHtml(others) : ''}</div>
+            </div>
+            <button class="recent-undo" data-del="${e.id}">되돌리기</button>
+          </div>`;
+      }).join('');
+
+    return `
+      <div class="asb-card">
+        <div class="step-label"><span class="step-num">1</span>코스 선택</div>
+        <select class="f-input" id="asb-course">${courseOptions}</select>
+        <div class="asb-addcourse-link" id="asb-addcourse-link">+ 새 코스 추가</div>
+        <div class="asb-addcourse-row" id="asb-addcourse-row">
+          <input class="f-input" id="asb-newcourse" placeholder="코스 이름 입력">
+          <button class="asb-savebtn" style="width:auto;padding:10px 14px;font-size:13.5px;" id="asb-addcourse-btn" type="button">추가</button>
+        </div>
+      </div>
+
+      <div class="asb-card">
+        <div class="step-label"><span class="step-num ${selected.size ? 'done' : ''}">2</span>참여한 조 선택</div>
+        <div class="asb-chipgrid">${chipGrid}</div>
+      </div>
+
+      <div class="asb-card">
+        <div class="step-label"><span class="step-num ${winnerGid ? 'done' : ''}">3</span>승리한 조 선택</div>
+        ${winStepHtml}
+      </div>
+
+      <button class="asb-savebtn" id="asb-submit" ${canSave ? '' : 'disabled'}>점수 저장</button>
+
+      <div class="asb-card" style="margin-top:14px;">
+        <div class="step-label" style="margin-bottom:6px;">최근 기록</div>
+        ${recentHtml}
+      </div>
+      <div class="resetlink" id="asb-reset">전체 기록 초기화</div>
+    `;
+  }
+
+  function renderBoardView() {
+    const teams = ['믿음팀', '소망팀', '사랑팀'];
+    const teamCardsHtml = teams.map(team => {
+      const meta = TEAM_META[team];
+      const members = config.groups.filter(g => g.team === team)
+        .map(g => `<span class="member">${escapeHtml(g.name)} ${groupTotal(g.id)}승</span>`).join('');
+      return `
+        <div class="teamcard" style="--tc:${meta.hex}">
+          <div class="row"><div class="icon">${meta.icon}</div><div class="name">${team}</div></div>
+          <div class="score">${teamTotal(team)}<span style="font-size:14px;font-weight:700;">승</span></div>
+          <div class="members">${members}</div>
+        </div>`;
+    }).join('');
+
+    const lbRows = [...config.groups]
+      .map(g => ({ ...g, total: groupTotal(g.id) }))
+      .sort((a, b) => b.total - a.total)
+      .map((g, i) => {
+        const meta = TEAM_META[g.team];
+        const medal = i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : (i + 1);
+        return `
+          <div class="lb-row">
+            <div class="lb-rank">${medal}</div>
+            <div class="lb-name"><span class="win-badge" style="background:${meta.hex}">${meta.short}</span>${escapeHtml(g.name)}</div>
+            <div class="lb-score">${g.total}승</div>
+          </div>`;
+      }).join('');
+
+    return `
+      ${teamCardsHtml}
+      <div class="asb-card">
+        <div class="step-label" style="margin-bottom:6px;">조별 순위</div>
+        ${lbRows}
+        <div class="caption">점수는 승리 1회당 1승으로 집계돼요 · 총 ${scores.length}경기 기록됨</div>
+      </div>
+    `;
+  }
+
+  function attachEvents() {
+    root.querySelectorAll('[data-tab]').forEach(el => {
+      el.addEventListener('click', () => { activeTab = el.getAttribute('data-tab'); render(); });
+    });
+
+    const refreshBtn = document.getElementById('asb-refresh');
+    if (refreshBtn) refreshBtn.addEventListener('click', () => refreshOnce(true));
+
+    const courseSel = document.getElementById('asb-course');
+    if (courseSel) courseSel.addEventListener('change', () => { selectedCourse = courseSel.value; });
+
+    root.querySelectorAll('[data-gid]').forEach(el => {
+      el.addEventListener('click', () => {
+        const gid = el.getAttribute('data-gid');
+        if (selected.has(gid)) {
+          selected.delete(gid);
+          if (winnerGid === gid) winnerGid = null;
+        } else {
+          selected.add(gid);
+        }
+        render();
+      });
+    });
+
+    root.querySelectorAll('[data-winner]').forEach(el => {
+      el.addEventListener('click', () => {
+        const gid = el.getAttribute('data-winner');
+        winnerGid = (winnerGid === gid) ? null : gid;
+        render();
+      });
+    });
+
+    const addLink = document.getElementById('asb-addcourse-link');
+    if (addLink) addLink.addEventListener('click', () => {
+      document.getElementById('asb-addcourse-row').classList.toggle('show');
+    });
+    const addBtn = document.getElementById('asb-addcourse-btn');
+    if (addBtn) addBtn.addEventListener('click', async () => {
+      const input = document.getElementById('asb-newcourse');
+      const val = input.value.trim();
+      if (!val) return;
+      try {
+        const data = await apiAddCourse(val);
+        config = data.config;
+        selectedCourse = val;
+        render();
+        toast('새 코스를 추가했어요');
+      } catch (e) {
+        toast('코스 추가 중 오류가 발생했어요');
+      }
+    });
+
+    const submitBtn = document.getElementById('asb-submit');
+    if (submitBtn) submitBtn.addEventListener('click', onSubmit);
+
+    root.querySelectorAll('[data-del]').forEach(el => {
+      el.addEventListener('click', () => confirmDelete(el.getAttribute('data-del')));
+    });
+
+    const resetLink = document.getElementById('asb-reset');
+    if (resetLink) resetLink.addEventListener('click', confirmReset);
+  }
+
+  async function onSubmit() {
+    if (selected.size < 2 || !winnerGid) return;
+    const courseName = selectedCourse || (config.courses[0] && config.courses[0].name);
+    const points = {};
+    selected.forEach(gid => { points[gid] = gid === winnerGid ? WIN_PTS : LOSE_PTS; });
+
+    try {
+      const data = await apiAddScore(courseName, points);
+      scores = data.scores;
+      toast('점수를 저장했어요 🏆');
+      selected = new Set();
+      winnerGid = null;
+      render();
+    } catch (e) {
+      toast('저장 중 오류가 발생했어요');
+    }
+  }
+
+  function confirmDelete(id) {
+    showModal('이 기록을 되돌릴까요?', '삭제하면 다시 복구할 수 없어요.', async () => {
+      try {
+        const data = await apiDeleteScore(id);
+        scores = data.scores;
+        render();
+        toast('기록을 삭제했어요');
+      } catch (e) {
+        toast('삭제 중 오류가 발생했어요');
+      }
+    });
+  }
+
+  function confirmReset() {
+    showModal('모든 점수를 초기화할까요?', '입력된 점수 기록이 전부 삭제돼요. 조 구성과 코스 목록은 유지돼요.', async () => {
+      try {
+        const data = await apiResetScores();
+        scores = data.scores;
+        selected = new Set();
+        winnerGid = null;
+        render();
+        toast('점수를 초기화했어요');
+      } catch (e) {
+        toast('초기화 중 오류가 발생했어요');
+      }
+    });
+  }
+
+  function showModal(title, desc, onConfirm) {
+    const overlay = document.createElement('div');
+    overlay.className = 'overlay';
+    overlay.innerHTML = `
+      <div class="modal">
+        <h3>${escapeHtml(title)}</h3>
+        <p>${escapeHtml(desc)}</p>
+        <div class="btnrow">
+          <button class="cancel" id="m-cancel">취소</button>
+          <button class="ok" id="m-ok">확인</button>
+        </div>
+      </div>`;
+    document.body.appendChild(overlay);
+    overlay.querySelector('#m-cancel').addEventListener('click', () => overlay.remove());
+    overlay.querySelector('#m-ok').addEventListener('click', async () => { overlay.remove(); await onConfirm(); });
+  }
+
+  (async function init() {
+    render();
+    try {
+      await loadAll();
+    } catch (e) {
+      online = false;
+    }
+    lastSync = new Date();
+    render();
+    startRealtime();
+  })();
+})();
+</script>
+</body>
+</html>

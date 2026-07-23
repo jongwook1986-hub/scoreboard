@@ -1,0 +1,17 @@
+{
+  "name": "course-scoreboard",
+  "version": "1.0.0",
+  "description": "교회 수련회 코스 점수판 - 실시간 동기화 웹앱",
+  "private": true,
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "express": "^4.19.2"
+  }
+}
